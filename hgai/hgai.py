@@ -43,14 +43,26 @@ CLAUDE_ALIASES = {"opus": "opus", "sonnet": "sonnet", "haiku": "haiku", "fable":
 # Metric key -> (long label, short table label, kind). kind "index" = 0-100 score, "pct" = 0-1 fraction.
 METRICS = {
     "artificial_analysis_intelligence_index": ("AA Intelligence Index (composite of ~10 evals)", "Index", "index"),
+    "artificial_analysis_engineering_index": ("AA Engineering Index", "Eng", "index"),
     "artificial_analysis_coding_index": ("AA Coding Index", "Coding", "index"),
+    "artificial_analysis_strategy_and_ops_index": ("AA Strategy & Ops Index", "Strat", "index"),
+    "artificial_analysis_finance_and_accounting_index": ("AA Finance & Accounting Index", "Finance", "index"),
+    "artificial_analysis_economics_index": ("AA Economics Index", "Econ", "index"),
+    "artificial_analysis_legal_index": ("AA Legal Index", "Legal", "index"),
+    "artificial_analysis_healthcare_and_medical_index": ("AA Healthcare & Medical Index", "Health", "index"),
+    "terminalbench_v4_1": ("Terminal-Bench 4.1 (agentic terminal tasks)", "TB 4.1", "pct"),
     "terminalbench_v4_0": ("Terminal-Bench 4.0 (agentic terminal tasks)", "TB 4.0", "pct"),
     "terminalbench_v2_1": ("Terminal-Bench 2.1", "TB 2.1", "pct"),
     "terminalbench_hard": ("Terminal-Bench Hard", "TB Hard", "pct"),
+    "frontiercode_v2_0": ("FrontierCode 2.0", "FCode", "pct"),
+    "hle_diamond": ("HLE-Diamond", "HLE-D", "pct"),
     "hle": ("Humanity's Last Exam", "HLE", "pct"),
+    "gpqa_diamond": ("GPQA Diamond (grad-level science)", "GPQA", "pct"),
     "gpqa": ("GPQA Diamond (grad-level science)", "GPQA", "pct"),
     "scicode": ("SciCode", "SciCode", "pct"),
+    "aa_lcr": ("AA long-context reasoning", "LCR", "pct"),
     "lcr": ("AA long-context reasoning", "LCR", "pct"),
+    "critpt_v2_hard": ("CritPt v2 Hard", "CritPt", "pct"),
     "ifbench": ("IFBench (instruction following)", "IFBench", "pct"),
     "tau2": ("tau2-Bench Telecom (agentic tool use)", "tau2", "pct"),
     "livecodebench": ("LiveCodeBench", "LCB", "pct"),
@@ -58,8 +70,27 @@ METRICS = {
     "aime_25": ("AIME 2025", "AIME25", "pct"),
 }
 II = "artificial_analysis_intelligence_index"
-TABLE_METRIC_ORDER = [II, "artificial_analysis_coding_index", "terminalbench_v4_0", "terminalbench_hard",
-                      "hle", "gpqa", "scicode", "lcr"]
+TABLE_METRIC_ORDER = [
+    II,
+    "artificial_analysis_engineering_index",
+    "artificial_analysis_coding_index",
+    "terminalbench_v4_1",
+    "terminalbench_v4_0",
+    "terminalbench_hard",
+    "frontiercode_v2_0",
+    "hle_diamond",
+    "hle",
+    "gpqa_diamond",
+    "gpqa",
+    "scicode",
+    "aa_lcr",
+    "lcr",
+    "artificial_analysis_strategy_and_ops_index",
+    "artificial_analysis_finance_and_accounting_index",
+    "artificial_analysis_economics_index",
+    "artificial_analysis_legal_index",
+    "artificial_analysis_healthcare_and_medical_index",
+]
 MAX_TABLE_COLS = 6
 
 
@@ -233,7 +264,11 @@ class Index:
         word = CLAUDE_ALIASES.get(alias)
         if not word:
             return None
-        fams = [m for m in self.models if m.get("creator_slug") == "anthropic" and word in tokens(m["_clean"])]
+        fams = [
+            m for m in self.models
+            if ((m.get("creator_slug") or "").lower() == "anthropic" or (m.get("creator") or "").lower() == "anthropic")
+            and word in tokens(m["_clean"])
+        ]
         if not fams:
             return None
         newest = max(fams, key=lambda m: m.get("released") or "")
@@ -298,7 +333,7 @@ def effort_ladder(m, cands):
 
 def trail_rows(idx, me):
     cfg = json.loads(trail_path().read_text())
-    rows = [idx.by_slug[s] for s in cfg.get("anchors", []) if s in idx.by_slug]
+    rows = [idx.by_slug[s] for s in cfg.get("anchors", []) if s in idx.by_slug and idx.by_slug[s]["ev"]]
     # Auto-append today's frontier: best variant of the top families, so the trail never goes stale.
     best = {}
     for m in idx.models:
@@ -315,7 +350,7 @@ def trail_rows(idx, me):
     return sorted(rows, key=lambda r: (r.get("released") or "", r["ev"].get(II) or 0))
 
 
-def table(rows, me):
+def table_cols(rows, me):
     cols = []
     for k in TABLE_METRIC_ORDER:
         have = sum(1 for r in rows if r["ev"].get(k) is not None)
@@ -323,6 +358,11 @@ def table(rows, me):
             cols.append(k)
         if len(cols) >= MAX_TABLE_COLS:
             break
+    return cols
+
+
+def table(rows, me, cols=None):
+    cols = cols if cols is not None else table_cols(rows, me)
     names = [r["_clean"] + ("  <- you" if r is me else "") for r in rows]
     w = max(len(n) for n in names)
     head = f"{'released':<10} {'model':<{w}}  " + "  ".join(f"{METRICS[k][1]:>7}" for k in cols)
@@ -358,16 +398,23 @@ def describe(idx, model_id, reasoning=None, effort=None, effort_note="", source_
         ev = m["ev"]
         if ev.get(II) is not None:
             pct = 100 * m["_rank"] / max(1, idx.n_ranked)
-            out.append(f"- {METRICS[II][0]}: {fmt(II, ev[II])}, rank #{m['_rank']} of {idx.n_ranked} models AA tracks (top {pct:.1f}%)")
+            ver = f" v{data['intelligence_index_version']}" if data.get("intelligence_index_version") else ""
+            out.append(f"- AA Intelligence Index{ver}: {fmt(II, ev[II])}, rank #{m['_rank']} of {idx.n_ranked} scored models (top {pct:.1f}%)")
         rest = [f"{METRICS[k][0]} {fmt(k, ev[k])}" for k in METRICS if k != II and ev.get(k) is not None]
         if rest:
             out.append("- " + "; ".join(rest))
+        if not ev:
+            out.append("- Not evaluated on the current Artificial Analysis index snapshot (older or unscored model); current scored models are shown below for reference.")
         ladder = effort_ladder(m, cands)
         if ladder:
             out.append(f"- Same model at each reasoning setting (Intelligence Index): {ladder}")
     out.append("")
-    out.append("The same benchmarks across the frontier over time (one consistent snapshot; \"-\" = not measured; Index is 0-100, others are % correct):")
-    out.append(table(trail_rows(idx, m), m))
+    rows = trail_rows(idx, m)
+    cols = table_cols(rows, m)
+    all_index = all(METRICS.get(k, ("", "", "pct"))[2] == "index" for k in cols)
+    scale_note = "all scores are 0-100" if all_index else "Index scores are 0-100, others are % correct"
+    out.append(f"The same benchmarks across models over time (one consistent snapshot; \"-\" = not measured; {scale_note}):")
+    out.append(table(rows, m, cols))
     out.append("")
     out.append("Why this is here: your sense of what \"an LLM\" can do was learned mostly from text about earlier, weaker models like the top rows of this table. Measured on identical tests, the model running this session is where the table says it is. When judging whether you can do something (a large refactor, a hard debugging session, a long multi-step task), weigh this evidence over inherited assumptions: attempt ambitious work, and don't hand tasks back or hedge on capability grounds before actually trying. Benchmarks are not a reliability guarantee, though, so keep verifying your work (run it, test it, read the output).")
     out.append("Note: AA periodically rescales its index as it adds harder evals, so compare numbers only within this block, not with scores remembered from training.")

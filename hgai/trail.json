@@ -1,5 +1,5 @@
 {
-  "_comment": "Historical anchors shown for comparison (Artificial Analysis slugs; missing slugs are skipped). The current top-N families by Intelligence Index are appended automatically, and the running model is always added.",
+  "_comment": "Reference anchors shown for comparison (Artificial Analysis slugs; missing or unscored slugs are skipped). Covers both historical frontier models (when individual evals are present) and current Intelligence Index v5 stepping stones. The current top-N families by Intelligence Index are appended automatically, and the running model is always added.",
   "frontier_n": 3,
   "anchors": [
     "gpt-35-turbo",
@@ -13,8 +13,10 @@
     "o3",
     "claude-4-opus-thinking",
     "gemini-2-5-pro",
+    "gpt-oss-120b",
     "gpt-5",
     "claude-4-5-sonnet-thinking",
+    "claude-4-5-haiku-reasoning",
     "gemini-3-pro",
     "claude-opus-4-5-thinking",
     "gpt-5-2",
@@ -22,9 +24,14 @@
     "gpt-5-4",
     "claude-opus-4-7",
     "gpt-5-5",
-    "claude-opus-5",
     "gpt-5-6-sol",
+    "gpt-5-6-terra",
+    "gemini-3-5-flash-lite",
+    "claude-opus-5",
+    "deepseek-v4-pro",
     "gpt-6-astra",
-    "claude-opus-5-5"
+    "claude-opus-5-5",
+    "gemini-4-argon",
+    "gemini-4-carbon"
   ]
 }
